@@ -44,3 +44,32 @@ Depois de obter acesso de escrita e publicar estes documentos:
 2. Inspeccionar a estrutura do código e os workflows.
 3. Registar versões de toolchains e comandos de baseline.
 4. Actualizar o backlog com paths e resultados de testes reais.
+
+
+## 2026-12-13 — Primeira auditoria técnica do fork
+
+### Baseline observada
+- Código-base: Code - OSS `1.152.0`.
+- `.nvmrc`: Node `24.22.3`; `package.json`: `pnpm@12.26.0`.
+- Estrutura upstream confirmada: `src/`, `build/`, `extensions/`, `test/`, `scripts/`, `resources/` e `remote/`.
+- O upstream já possui target mobile web isolado: `build/next/mobile.ts`, `build/next/mobilePolicy.json`, `build/next/MOBILE.md`, `build/next/mobileSmoke.ts` e scripts associados no `package.json`.
+- O target mobile existente é Agents/Sessions mobile web; não equivale a uma IDE móvel completa com editor/workspace/terminal/debugger.
+- Não foi encontrado `Cargo.toml` na raiz nem resultado para pesquisas por `Cargo.toml`, `JobObject` e `CreateJobObject`. `extensions/rust` é a extensão de linguagem Rust upstream, não implementação nativa AuzaCode.
+- `product.json` ainda apresenta identidade Code - OSS/Microsoft, Copilot como agente de chat predefinido e endpoints Microsoft. A personalização requer auditoria de dependências e consumidores antes de alterações.
+- `.github/workflows/pr.yml` atende pull requests para `main` e `release/*` e merge queue de `main`; não tem trigger de push para `auzacode-dev`.
+- Consulta de Actions para `auzacode-dev`: zero execuções registadas.
+
+### Limitações de execução
+- Ambiente disponível: Node `22.16.0`, Git `2.47.3`.
+- `pnpm`, `rustc` e `cargo` não estão instalados.
+- `git ls-remote` falhou por erro DNS ao resolver `github.com`; clone integral e execução local não foram possíveis.
+- Não foram executados builds, testes, typecheck ou lint. Nenhum resultado foi marcado como aprovado.
+
+### Decisões de sequência
+1. Auditar `product.json`, endpoints, telemetria, marketplace, autenticação, extensões embutidas e branding antes de rebranding.
+2. Criar uma CI de desenvolvimento compatível com runners GitHub-hosted, sem depender dos runners privados do upstream, após definir os checks e custos de instalação.
+3. Definir contratos TypeScript/Rust e workspace Cargo mínimo com CI antes de implementar serviços nativos.
+4. Priorizar os serviços nativos do backlog por risco e dependências: processos/PTY/Job Objects, broker/capacidades, filesystem, instalação/rollback e isolamento.
+5. Reutilizar o target mobile upstream como ponto de partida e planear separadamente a IDE mobile completa.
+
+**Estado desta sessão:** apenas auditoria de leitura e actualização de documentação. Não houve alteração de código-fonte nem execução de testes.
