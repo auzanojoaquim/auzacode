@@ -116,3 +116,10 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Correcção aplicada no workflow: instalar `libkrb5-dev` antes da instalação das dependências nativas.
 - Commit da correcção: `600b7856554c2e1bafdcc06cd3b75e77542b8e6d`.
 - A execução para este commit ainda não foi observada; instalação e testes continuam sem validação após esta correcção.
+
+
+### Terceira execução da CI (em curso no momento do registo)
+- Execução `49106740645`, disparada pelo commit `600b7856554c2e1bafdcc06cd3b75e77542b8e6d`.
+- Checkout, Node `24.22.3`, instalação do pnpm e instalação de `libkrb5-dev` concluíram com sucesso.
+- A instalação `pnpm install --frozen-lockfile` estava em execução; typecheck, testes de build e validações mobile ainda não tinham começado.
+- Resultado final ainda não disponível; não classificar a baseline como aprovada.
