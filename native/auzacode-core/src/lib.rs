@@ -84,7 +84,11 @@ impl WorkspaceFs {
     /// the workspace. It is not race-free against a hostile concurrent
     /// process replacing path components; use OS-level directory handles
     /// and sandboxing for adversarial multi-user environments.
-    pub fn write_file(&self, relative: impl AsRef<Path>, contents: &[u8]) -> Result<(), FsError> {
+    pub fn write_file(
+        &self,
+        relative: impl AsRef<Path>,
+        contents: &[u8],
+    ) -> Result<(), FsError> {
         let path = self.resolve_for_write(relative.as_ref())?;
         if let Ok(metadata) = fs::symlink_metadata(&path) {
             if metadata.file_type().is_symlink() || !metadata.is_file() {
@@ -196,8 +200,14 @@ mod tests {
         let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
 
         workspace.write_file("hello.txt", b"auzacode").expect("write");
-        assert_eq!(workspace.read_file("hello.txt").expect("read"), b"auzacode");
-        assert_eq!(workspace.list_dir("").expect("list"), vec![PathBuf::from("hello.txt")]);
+        assert_eq!(
+            workspace.read_file("hello.txt").expect("read"),
+            b"auzacode"
+        );
+        assert_eq!(
+            workspace.list_dir("").expect("list"),
+            vec![PathBuf::from("hello.txt")]
+        );
         workspace.remove_file("hello.txt").expect("remove");
         assert!(workspace.read_file("hello.txt").is_err());
     }
@@ -207,8 +217,14 @@ mod tests {
         let dir = TestDir::new();
         let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
 
-        assert!(matches!(workspace.read_file("../outside"), Err(FsError::InvalidRelativePath)));
-        assert!(matches!(workspace.write_file("/tmp/outside", b"x"), Err(FsError::InvalidRelativePath)));
+        assert!(matches!(
+            workspace.read_file("../outside"),
+            Err(FsError::InvalidRelativePath)
+        ));
+        assert!(matches!(
+            workspace.write_file("/tmp/outside", b"x"),
+            Err(FsError::InvalidRelativePath)
+        ));
     }
 
     #[cfg(unix)]
