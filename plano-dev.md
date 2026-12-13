@@ -60,8 +60,9 @@ Este plano parte do fork já existente do Code - OSS em `auzanojoaquim/auzacode`
 
 ## Fase 4 — Processos, tarefas e terminal
 
-- Implementar gestor de processos e tarefas com cancelamento e timeouts.
-- Implementar leitura cancelável de PTY sem bloquear o runtime.
+- Integrar o gestor no ciclo existente: `NodePtyHostStarter` inicia o processo separado `ptyHostMain`; `PtyHostService` gere IPC, heartbeat e reinício; `TerminalProcess` cria o PTY através de `node-pty`.
+- Definir gestor de processos e tarefas com cancelamento e timeouts sem quebrar a persistência/reconexão do terminal upstream.
+- Implementar leitura cancelável de PTY sem bloquear o runtime; o upstream actual expõe eventos `onData` e subscrições descartáveis, não um contrato de leitura Rust cancelável.
 - Tratar backpressure, buffers limitados, encoding, resize, EOF, sinais e encerramento.
 - No Windows, associar processos a Job Objects antes de permitir execução efectiva, evitando a janela de corrida pré-spawn.
 - Aplicar limites de CPU/memória/tempo quando suportados e documentar diferenças entre SO.
@@ -163,16 +164,16 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 
 | Item | Estado de referência | Próxima acção |
 |---|---|---|
-| Filesystem facade | Reportada como implementada | Localizar, auditar e testar |
-| Testes da facade | Reportados como escritos | Executar e ampliar |
+| Filesystem facade | Não localizada nesta branch | Recuperar a implementação anterior apenas se existir noutro ref/artefacto; caso contrário, reimplementar após contratos |
+| Testes da facade | Não localizados nesta branch | Recuperar ou criar testes junto da implementação real |
 | Broker universal | Pendente | Implementar na Fase 5 |
 | Instalador transaccional | Pendente | Implementar na Fase 6 |
 | Rollback de extensões | Pendente | Implementar na Fase 6 |
 | WASM/WASI | Parcial/por auditar | Avaliar e integrar com threat model |
 | Assinaturas criptográficas | Parcial/por auditar | Definir cadeia de confiança e testes |
 | Isolamento de extensões | Pendente | Implementar na Fase 6 |
-| Windows Job Objects pré-spawn | Pendente | Implementar e testar na Fase 4 |
-| Leitura cancelável do PTY | Pendente | Implementar e testar na Fase 4 |
+| Windows Job Objects pré-spawn | Não implementado no código upstream inspeccionado | Integrar no ciclo de criação de processos antes de permitir execução; validar com testes Windows |
+| Leitura cancelável do PTY | Não localizada como contrato cancelável no código upstream inspeccionado | Definir semântica de cancelamento/backpressure e adaptar o stream/event subscription do PTY |
 | LSP e diagnósticos | Pendente | Implementar na Fase 7 |
 
 ## Ordem operacional imediata
