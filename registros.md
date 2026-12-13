@@ -73,3 +73,12 @@ Depois de obter acesso de escrita e publicar estes documentos:
 5. Reutilizar o target mobile upstream como ponto de partida e planear separadamente a IDE mobile completa.
 
 **Estado desta sessão:** apenas auditoria de leitura e actualização de documentação. Não houve alteração de código-fonte nem execução de testes.
+
+## 2026-12-13 — CI inicial da branch de desenvolvimento
+
+- Criado `.github/workflows/auzacode-dev.yml` na branch `auzacode-dev`.
+- Trigger: push para `auzacode-dev`, pull request para `main` e execução manual (`workflow_dispatch`). Alterações exclusivamente documentais (`*.md`, licenças e avisos) são ignoradas para evitar reinstalação completa sem alteração de código.
+- Runner: `ubuntu-latest` GitHub-hosted; permissões mínimas `contents: read`; concorrência por ref; checkout sem persistir credenciais.
+- Node usa `.nvmrc`; pnpm usa a action local upstream que lê a versão fixada em `package.json`.
+- Checks definidos: instalação frozen-lockfile, typecheck do cliente, testes dos scripts de build, testes do target mobile e verificação da fronteira de dependências mobile.
+- A criação do workflow não significa que os checks passaram. A execução desencadeada pelo push ainda precisa de ser consultada.
