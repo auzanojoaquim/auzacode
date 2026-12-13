@@ -133,3 +133,15 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Correcção aplicada no workflow: adicionar `libx11-dev`, `libxkbfile-dev` e `pkg-config` à lista de pré-requisitos nativos, mantendo `libkrb5-dev`.
 - Commit da correcção: `d01c42f5d4d0dd09bfab6a1c142f77ca0611f67e`.
 - A correcção ainda precisa de ser validada por nova execução; não há checks aprovados nesta pipeline.
+
+
+## 2026-12-13 — Primeira base nativa Rust
+
+- Criado workspace Cargo na raiz (`Cargo.toml`) com membro `native/auzacode-core`; sem dependências externas nesta primeira camada.
+- Criado crate `auzacode-core` com `WorkspaceFs`: abertura de raiz canónica, validação de caminhos relativos, rejeição de traversal/absolutos, confinamento de caminhos existentes, leitura, escrita, criação de directório, listagem e remoção de ficheiros.
+- Adicionados testes unitários para operações básicas, traversal e symlink para fora do workspace. O alvo de symlink foi criado explicitamente para tornar o caso de teste determinístico.
+- Limitação de segurança documentada no próprio crate: a facade não é sandbox e a verificação por caminhos não elimina TOCTOU contra processos concorrentes hostis; isolamento real exige handles de directório e controles do SO.
+- Adicionadas etapas Rust ao workflow: instalação de stable + rustfmt/clippy, `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test`.
+- Os ficheiros foram publicados em `auzacode-dev`. A compilação e os testes Rust ainda não foram executados neste ambiente; a validação depende da próxima execução Actions.
+- O workflow foi actualizado por commit da API de conteúdo. A consulta de execuções para o commit do workflow não devolveu run; é necessário confirmar no separador Actions ou executar manualmente `workflow_dispatch`. Não assumir que a pipeline foi disparada automaticamente.
+- Commits: filesystem/testes `032305fcf8d9077e235905d6de8ffd418b785a76`; gates Rust `f15dc3ed6b72c0422446636e0f2dece7050a3937`.
