@@ -28,7 +28,9 @@ pub enum FsError {
 impl fmt::Display for FsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidRelativePath => f.write_str("path must be a non-empty relative path without traversal components"),
+            Self::InvalidRelativePath => f.write_str(
+                "path must be a non-empty relative path without traversal components",
+            ),
             Self::OutsideWorkspace => f.write_str("path resolves outside the workspace root"),
             Self::SymlinkNotAllowed => f.write_str("symbolic links are not accepted by this operation"),
             Self::Io(error) => write!(f, "{error}"),
@@ -83,7 +85,11 @@ impl CancellationToken {
     /// Cancels the operation and wakes all threads waiting on this token.
     /// Returns true only for the call that changed the state.
     pub fn cancel(&self) -> bool {
-        let _guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
+        let _guard = self
+            .inner
+            .lock
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let was_active = !self.inner.cancelled.swap(true, Ordering::AcqRel);
         if was_active {
             self.inner.wake.notify_all();
@@ -98,16 +104,28 @@ impl CancellationToken {
 
     /// Blocks until cancellation is requested.
     pub fn wait_cancelled(&self) {
-        let guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
-        let _guard = self.inner.wake
+        let guard = self
+            .inner
+            .lock
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let _guard = self
+            .inner
+            .wake
             .wait_while(guard, |_| !self.is_cancelled())
             .unwrap_or_else(|error| error.into_inner());
     }
 
     /// Blocks up to the given timeout; returns true if cancellation was requested.
     pub fn wait_cancelled_timeout(&self, timeout: Duration) -> bool {
-        let guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
-        let (_guard, _) = self.inner.wake
+        let guard = self
+            .inner
+            .lock
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (_guard, _) = self
+            .inner
+            .wake
             .wait_timeout_while(guard, timeout, |_| !self.is_cancelled())
             .unwrap_or_else(|error| error.into_inner());
         self.is_cancelled()
@@ -238,7 +256,9 @@ impl WorkspaceFs {
 
     fn resolve_for_write(&self, relative: &Path) -> Result<PathBuf, FsError> {
         Self::validate_relative(relative)?;
-        let relative_parent = relative.parent().filter(|parent| !parent.as_os_str().is_empty());
+        let relative_parent = relative
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty());
         let mut parent = self.root.clone();
         if let Some(relative_parent) = relative_parent {
             for component in relative_parent.components() {
