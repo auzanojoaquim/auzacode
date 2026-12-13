@@ -82,3 +82,12 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Node usa `.nvmrc`; pnpm usa a action local upstream que lê a versão fixada em `package.json`.
 - Checks definidos: instalação frozen-lockfile, typecheck do cliente, testes dos scripts de build, testes do target mobile e verificação da fronteira de dependências mobile.
 - A criação do workflow não significa que os checks passaram. A execução desencadeada pelo push ainda precisa de ser consultada.
+
+
+### Resultado da primeira execução da CI
+- Execução `49106457591` iniciou no runner GitHub-hosted e concluiu em falha na etapa `Setup Node.js`.
+- Causa observada nos logs: `actions/setup-node` recebeu `cache: pnpm` antes da instalação do executável `pnpm`; erro: `Unable to locate executable file: pnpm`.
+- Correcção aplicada em `.github/workflows/auzacode-dev.yml`: removida a opção de cache do `setup-node`, mantendo a instalação do pnpm na etapa seguinte através da action local upstream.
+- Commit da correcção: `dbcef9edfb50d56cd0a8998878238e5f4d44c73a`.
+- Ainda não há execução observada para o commit da correcção; a alteração via integração não originou uma nova execução visível nesta consulta. É necessário iniciar `workflow_dispatch` no separador Actions ou provocar um evento de PR/push permitido para validar os restantes passos.
+- Estado: falha de bootstrap corrigida no ficheiro; correcção ainda não validada por uma segunda execução.
