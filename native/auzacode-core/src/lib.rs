@@ -1,0 +1,226 @@
+//! Native primitives for AuzaCode.
+//!
+//! This crate currently provides a workspace-rooted filesystem facade.
+//! It is a path-confinement layer, not an operating-system sandbox. Callers
+//! must still apply process isolation and OS permissions at trust boundaries.
+
+use std::{
+    fmt,
+    fs,
+    io,
+    path::{Component, Path, PathBuf},
+};
+
+/// Errors returned by workspace filesystem operations.
+#[derive(Debug)]
+pub enum FsError {
+    InvalidRelativePath,
+    OutsideWorkspace,
+    SymlinkNotAllowed,
+    Io(io::Error),
+}
+
+impl fmt::Display for FsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidRelativePath => f.write_str("path must be a non-empty relative path without traversal components"),
+            Self::OutsideWorkspace => f.write_str("path resolves outside the workspace root"),
+            Self::SymlinkNotAllowed => f.write_str("symbolic links are not accepted by this operation"),
+            Self::Io(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for FsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for FsError {
+    fn from(value: io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+/// Filesystem operations constrained to one canonical workspace directory.
+#[derive(Debug, Clone)]
+pub struct WorkspaceFs {
+    root: PathBuf,
+}
+
+impl WorkspaceFs {
+    /// Opens an existing directory and stores its canonical path.
+    pub fn open(root: impl AsRef<Path>) -> Result<Self, FsError> {
+        let root = fs::canonicalize(root)?;
+        if !root.is_dir() {
+            return Err(FsError::InvalidRelativePath);
+        }
+        Ok(Self { root })
+    }
+
+    /// Returns the canonical workspace root.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Reads a regular file below the workspace root.
+    pub fn read_file(&self, relative: impl AsRef<Path>) -> Result<Vec<u8>, FsError> {
+        let path = self.resolve_existing(relative.as_ref())?;
+        let metadata = fs::symlink_metadata(&path)?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(FsError::SymlinkNotAllowed);
+        }
+        Ok(fs::read(path)?)
+    }
+
+    /// Writes a file below the workspace root, creating or truncating it.
+    ///
+    /// The parent directory must already exist. This method rejects a
+    /// symlink at the final path and verifies the canonical parent is inside
+    /// the workspace. It is not race-free against a hostile concurrent
+    /// process replacing path components; use OS-level directory handles
+    /// and sandboxing for adversarial multi-user environments.
+    pub fn write_file(&self, relative: impl AsRef<Path>, contents: &[u8]) -> Result<(), FsError> {
+        let path = self.resolve_for_write(relative.as_ref())?;
+        if let Ok(metadata) = fs::symlink_metadata(&path) {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(FsError::SymlinkNotAllowed);
+            }
+        }
+        fs::write(path, contents)?;
+        Ok(())
+    }
+
+    /// Creates one directory below the workspace root.
+    pub fn create_dir(&self, relative: impl AsRef<Path>) -> Result<(), FsError> {
+        let path = self.resolve_for_write(relative.as_ref())?;
+        fs::create_dir(path)?;
+        Ok(())
+    }
+
+    /// Lists names of direct children of a workspace directory.
+    pub fn list_dir(&self, relative: impl AsRef<Path>) -> Result<Vec<PathBuf>, FsError> {
+        let path = if relative.as_ref().as_os_str().is_empty() {
+            self.root.clone()
+        } else {
+            self.resolve_existing(relative.as_ref())?
+        };
+        let mut entries = fs::read_dir(path)?
+            .map(|entry| entry.map(|entry| entry.file_name()).map(PathBuf::from))
+            .collect::<Result<Vec<_>, _>>()?;
+        entries.sort();
+        Ok(entries)
+    }
+
+    /// Removes a regular file below the workspace root.
+    pub fn remove_file(&self, relative: impl AsRef<Path>) -> Result<(), FsError> {
+        let path = self.resolve_existing(relative.as_ref())?;
+        let metadata = fs::symlink_metadata(&path)?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(FsError::SymlinkNotAllowed);
+        }
+        fs::remove_file(path)?;
+        Ok(())
+    }
+
+    fn validate_relative(path: &Path) -> Result<(), FsError> {
+        if path.as_os_str().is_empty() || path.is_absolute() {
+            return Err(FsError::InvalidRelativePath);
+        }
+        for component in path.components() {
+            if !matches!(component, Component::Normal(_)) {
+                return Err(FsError::InvalidRelativePath);
+            }
+        }
+        Ok(())
+    }
+
+    fn resolve_existing(&self, relative: &Path) -> Result<PathBuf, FsError> {
+        Self::validate_relative(relative)?;
+        let resolved = fs::canonicalize(self.root.join(relative))?;
+        if !resolved.starts_with(&self.root) {
+            return Err(FsError::OutsideWorkspace);
+        }
+        Ok(resolved)
+    }
+
+    fn resolve_for_write(&self, relative: &Path) -> Result<PathBuf, FsError> {
+        Self::validate_relative(relative)?;
+        let parent = relative.parent().filter(|parent| !parent.as_os_str().is_empty());
+        let parent = match parent {
+            Some(parent) => fs::canonicalize(self.root.join(parent))?,
+            None => self.root.clone(),
+        };
+        if !parent.starts_with(&self.root) {
+            return Err(FsError::OutsideWorkspace);
+        }
+        let file_name = relative.file_name().ok_or(FsError::InvalidRelativePath)?;
+        Ok(parent.join(file_name))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "auzacode-fs-test-{}-{id}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).expect("create test directory");
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn reads_writes_lists_and_removes_files() {
+        let dir = TestDir::new();
+        let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
+
+        workspace.write_file("hello.txt", b"auzacode").expect("write");
+        assert_eq!(workspace.read_file("hello.txt").expect("read"), b"auzacode");
+        assert_eq!(workspace.list_dir("").expect("list"), vec![PathBuf::from("hello.txt")]);
+        workspace.remove_file("hello.txt").expect("remove");
+        assert!(workspace.read_file("hello.txt").is_err());
+    }
+
+    #[test]
+    fn rejects_absolute_and_parent_traversal_paths() {
+        let dir = TestDir::new();
+        let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
+
+        assert!(matches!(workspace.read_file("../outside"), Err(FsError::InvalidRelativePath)));
+        assert!(matches!(workspace.write_file("/tmp/outside", b"x"), Err(FsError::InvalidRelativePath)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_escape() {
+        use std::os::unix::fs::symlink;
+
+        let dir = TestDir::new();
+        let outside = TestDir::new();
+        symlink(&outside.0, dir.0.join("escape")).expect("create symlink");
+        let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
+
+        assert!(matches!(workspace.read_file("escape/secret"), Err(FsError::OutsideWorkspace)));
+    }
+}
