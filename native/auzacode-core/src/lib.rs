@@ -145,7 +145,17 @@ impl WorkspaceFs {
 
     fn resolve_existing(&self, relative: &Path) -> Result<PathBuf, FsError> {
         Self::validate_relative(relative)?;
-        let resolved = fs::canonicalize(self.root.join(relative))?;
+        let mut candidate = self.root.clone();
+        for component in relative.components() {
+            let Component::Normal(name) = component else {
+                return Err(FsError::InvalidRelativePath);
+            };
+            candidate.push(name);
+            if fs::symlink_metadata(&candidate)?.file_type().is_symlink() {
+                return Err(FsError::SymlinkNotAllowed);
+            }
+        }
+        let resolved = fs::canonicalize(candidate)?;
         if !resolved.starts_with(&self.root) {
             return Err(FsError::OutsideWorkspace);
         }
@@ -154,11 +164,20 @@ impl WorkspaceFs {
 
     fn resolve_for_write(&self, relative: &Path) -> Result<PathBuf, FsError> {
         Self::validate_relative(relative)?;
-        let parent = relative.parent().filter(|parent| !parent.as_os_str().is_empty());
-        let parent = match parent {
-            Some(parent) => fs::canonicalize(self.root.join(parent))?,
-            None => self.root.clone(),
-        };
+        let relative_parent = relative.parent().filter(|parent| !parent.as_os_str().is_empty());
+        let mut parent = self.root.clone();
+        if let Some(relative_parent) = relative_parent {
+            for component in relative_parent.components() {
+                let Component::Normal(name) = component else {
+                    return Err(FsError::InvalidRelativePath);
+                };
+                parent.push(name);
+                if fs::symlink_metadata(&parent)?.file_type().is_symlink() {
+                    return Err(FsError::SymlinkNotAllowed);
+                }
+            }
+        }
+        let parent = fs::canonicalize(parent)?;
         if !parent.starts_with(&self.root) {
             return Err(FsError::OutsideWorkspace);
         }
@@ -229,7 +248,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn rejects_symlink_escape() {
+    fn rejects_symlink_escape_for_reads_and_writes() {
         use std::os::unix::fs::symlink;
 
         let dir = TestDir::new();
@@ -238,6 +257,29 @@ mod tests {
         symlink(&outside.0, dir.0.join("escape")).expect("create symlink");
         let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
 
-        assert!(matches!(workspace.read_file("escape/secret"), Err(FsError::OutsideWorkspace)));
+        assert!(matches!(
+            workspace.read_file("escape/secret"),
+            Err(FsError::SymlinkNotAllowed)
+        ));
+        assert!(matches!(
+            workspace.write_file("escape/new-file", b"blocked"),
+            Err(FsError::SymlinkNotAllowed)
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlinks_even_when_the_target_is_inside_workspace() {
+        use std::os::unix::fs::symlink;
+
+        let dir = TestDir::new();
+        fs::write(dir.0.join("target.txt"), b"target").expect("create target");
+        symlink("target.txt", dir.0.join("link.txt")).expect("create symlink");
+        let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
+
+        assert!(matches!(
+            workspace.read_file("link.txt"),
+            Err(FsError::SymlinkNotAllowed)
+        ));
     }
 }
