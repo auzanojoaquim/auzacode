@@ -91,3 +91,11 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Commit da correcção: `dbcef9edfb50d56cd0a8998878238e5f4d44c73a`.
 - Ainda não há execução observada para o commit da correcção; a alteração via integração não originou uma nova execução visível nesta consulta. É necessário iniciar `workflow_dispatch` no separador Actions ou provocar um evento de PR/push permitido para validar os restantes passos.
 - Estado: falha de bootstrap corrigida no ficheiro; correcção ainda não validada por uma segunda execução.
+
+
+### Auditoria do terminal e correcção do backlog herdado
+- `NodePtyHostStarter` cria o processo separado `ptyHost` através do IPC do VS Code.
+- `ptyHostMain.ts` regista `PtyService` num canal IPC; `PtyHostService` acompanha heartbeat, falhas e reinícios.
+- `TerminalProcess` importa `spawn` de `node-pty`, chama `spawn(...)`, consome `onData`, aplica flow control e regista `onExit`; os listeners são descartáveis, mas isto não equivale ao contrato de leitura cancelável pretendido para o núcleo Rust.
+- `src/vs/base/node/processes.ts` termina árvores de processos com `taskkill /T` (e `/F` quando forçado) no Windows; não foi identificada associação prévia a Windows Job Objects no código inspeccionado.
+- Consequência: o backlog de facade/testes Rust anteriormente descrito como implementado não está presente no estado do fork inspeccionado. Até localizar esses artefactos noutro ref, os itens devem ser tratados como não encontrados, não como implementados.
