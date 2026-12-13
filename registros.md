@@ -99,3 +99,20 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - `TerminalProcess` importa `spawn` de `node-pty`, chama `spawn(...)`, consome `onData`, aplica flow control e regista `onExit`; os listeners são descartáveis, mas isto não equivale ao contrato de leitura cancelável pretendido para o núcleo Rust.
 - `src/vs/base/node/processes.ts` termina árvores de processos com `taskkill /T` (e `/F` quando forçado) no Windows; não foi identificada associação prévia a Windows Job Objects no código inspeccionado.
 - Consequência: o backlog de facade/testes Rust anteriormente descrito como implementado não está presente no estado do fork inspeccionado. Até localizar esses artefactos noutro ref, os itens devem ser tratados como não encontrados, não como implementados.
+
+
+### Auditoria de configuração do produto
+- `product.json` declara 49? [corrigido no próximo inventário se necessário] chaves de configuração, incluindo identidade e identificadores de aplicação Code - OSS/Microsoft.
+- `defaultChatAgent.extensionId` é `GitHub.copilot`; `voiceWsUrl` aponta para `falcon-caas.mai.microsoft.com`.
+- `reportIssueUrl`, `licenseUrl` e `serverLicenseUrl` apontam para o repositório Microsoft VS Code.
+- `builtInExtensions` inclui três extensões de depuração publicadas sob `ms-vscode`.
+- `extensionsGallery` e `mcpGallery` não estão declaradas em `product.json`; o código `ExtensionGalleryManifestService` considera a galeria indisponível quando `extensionsGallery.serviceUrl` não existe. A integração Open VSX/registry AuzaCode continua por desenhar.
+- `trustedExtensionAuthAccess` inclui autorizações específicas de extensões GitHub/Microsoft; requer revisão antes de alterar a identidade do produto.
+- Não foi alterado `product.json`: rebranding seguro exige inventariar identificadores, caminhos de dados, autenticação, serviços remotos, URLs de licença e consumidores em todo o código.
+
+### Segunda falha da CI e correcção aplicada
+- Execução `49106532930` passou checkout, setup Node e setup pnpm; falhou durante `pnpm install --frozen-lockfile` ao compilar `kerberos@2.1.1`.
+- Erro concreto: `fatal error: gssapi/gssapi.h: No such file or directory`.
+- Correcção aplicada no workflow: instalar `libkrb5-dev` antes da instalação das dependências nativas.
+- Commit da correcção: `600b7856554c2e1bafdcc06cd3b75e77542b8e6d`.
+- A execução para este commit ainda não foi observada; instalação e testes continuam sem validação após esta correcção.
