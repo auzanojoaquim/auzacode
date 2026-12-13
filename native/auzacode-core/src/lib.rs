@@ -9,6 +9,11 @@ use std::{
     fs,
     io,
     path::{Component, Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex,
+    },
+    time::Duration,
 };
 
 /// Errors returned by workspace filesystem operations.
@@ -43,6 +48,75 @@ impl std::error::Error for FsError {
 impl From<io::Error> for FsError {
     fn from(value: io::Error) -> Self {
         Self::Io(value)
+    }
+}
+
+/// A clonable cancellation signal for long-running native operations.
+///
+/// Cancellation is cooperative: consumers must check the token or wait on it.
+/// The wait methods block the calling thread and must not be called from an
+/// async executor thread.
+#[derive(Debug, Clone)]
+pub struct CancellationToken {
+    inner: Arc<CancellationState>,
+}
+
+#[derive(Debug)]
+struct CancellationState {
+    cancelled: AtomicBool,
+    lock: Mutex<()>,
+    wake: Condvar,
+}
+
+impl CancellationToken {
+    /// Creates a token in the active (not cancelled) state.
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(CancellationState {
+                cancelled: AtomicBool::new(false),
+                lock: Mutex::new(()),
+                wake: Condvar::new(),
+            }),
+        }
+    }
+
+    /// Cancels the operation and wakes all threads waiting on this token.
+    /// Returns true only for the call that changed the state.
+    pub fn cancel(&self) -> bool {
+        let _guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
+        let was_active = !self.inner.cancelled.swap(true, Ordering::AcqRel);
+        if was_active {
+            self.inner.wake.notify_all();
+        }
+        was_active
+    }
+
+    /// Returns whether cancellation has been requested.
+    pub fn is_cancelled(&self) -> bool {
+        self.inner.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Blocks until cancellation is requested.
+    pub fn wait_cancelled(&self) {
+        let guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
+        let _guard = self.inner.wake
+            .wait_while(guard, |_| !self.is_cancelled())
+            .unwrap_or_else(|error| error.into_inner());
+    }
+
+    /// Blocks up to the given timeout; returns true if cancellation was requested.
+    pub fn wait_cancelled_timeout(&self, timeout: Duration) -> bool {
+        let guard = self.inner.lock.lock().unwrap_or_else(|error| error.into_inner());
+        let (_guard, _) = self.inner.wake
+            .wait_timeout_while(guard, timeout, |_| !self.is_cancelled())
+            .unwrap_or_else(|error| error.into_inner());
+        self.is_cancelled()
+    }
+}
+
+impl Default for CancellationToken {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -244,6 +318,26 @@ mod tests {
             workspace.write_file("/tmp/outside", b"x"),
             Err(FsError::InvalidRelativePath)
         ));
+    }
+
+    #[test]
+    fn cancellation_is_shared_and_wakes_waiters() {
+        let token = CancellationToken::new();
+        let waiter = token.clone();
+        let thread = std::thread::spawn(move || waiter.wait_cancelled());
+
+        assert!(token.cancel());
+        assert!(!token.cancel());
+        thread.join().expect("waiter exits");
+        assert!(token.is_cancelled());
+    }
+
+    #[test]
+    fn cancellation_timeout_reports_elapsed_wait() {
+        let token = CancellationToken::new();
+        assert!(!token.wait_cancelled_timeout(Duration::from_millis(1)));
+        token.cancel();
+        assert!(token.wait_cancelled_timeout(Duration::from_secs(1)));
     }
 
     #[cfg(unix)]
