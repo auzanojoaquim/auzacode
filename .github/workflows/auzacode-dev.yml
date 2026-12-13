@@ -43,6 +43,11 @@ jobs:
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 
+      - name: Install native build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libkrb5-dev
+
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
