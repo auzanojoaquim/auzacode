@@ -164,8 +164,8 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 
 | Item | Estado de referência | Próxima acção |
 |---|---|---|
-| Filesystem facade | Não localizada nesta branch | Recuperar a implementação anterior apenas se existir noutro ref/artefacto; caso contrário, reimplementar após contratos |
-| Testes da facade | Não localizados nesta branch | Recuperar ou criar testes junto da implementação real |
+| Filesystem facade | Implementação inicial em `native/auzacode-core` (não validada em runner) | Executar fmt, clippy e testes; rever integração e hardening contra TOCTOU |
+| Testes da facade | Testes unitários iniciais escritos, ainda não executados | Ampliar casos e validar em CI por SO |
 | Broker universal | Pendente | Implementar na Fase 5 |
 | Instalador transaccional | Pendente | Implementar na Fase 6 |
 | Rollback de extensões | Pendente | Implementar na Fase 6 |
