@@ -161,3 +161,13 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Isto ainda não implementa leitura cancelável do PTY: é apenas a primitiva de cancelamento necessária para o contrato posterior.
 - Commit da primitiva: `12d60cb0f1715bcdab5416380703f05adfb5b610`; reforço de symlink: `ea44f2f912ddade442e19cca4db2616779338d64`.
 - Nenhum teste Rust foi executado até ao momento; rustc/cargo/rustfmt não estão disponíveis no ambiente local. A CI contém os comandos de validação, mas a execução manual ainda é necessária devido à ausência de um novo run observado após commits feitos pela integração.
+
+
+### Revisão estática adicional do núcleo Rust
+- A resolução de caminhos foi endurecida para detectar e rejeitar symlinks em cada componente do caminho, tanto em leitura como nos directórios-pai de escrita. Isto evita aceitar symlinks internos e externos no caminho normal da facade.
+- A primitiva de cancelamento usa sincronização partilhada para evitar perda de notificações entre a verificação do estado e a espera na condition variable.
+- Ajustadas quebras de linha para aproximar o código do formato rustfmt. A confirmação final continua dependente de `cargo fmt --check` no runner.
+- Commit de hardening: `ea44f2f912ddade442e19cca4db2616779338d64`; commits de formatação: `2fba532f47f590116949294c0c41fc6e1bd07180` e `c5de71513ea419da4c2e4fd548aa4fdd2d1bf39d`.
+- Head verificado de `auzacode-dev`: `c5de71513ea419da4c2e4fd548aa4fdd2d1bf39d`.
+- Head verificado de `main`: `b282b1ac7d9ade659e4789603d808dba7598f7d8`; não foi alterada.
+- O workflow actual contém os checks Rust e dependências nativas Kerberos/X11/XKB. Não há nova execução Actions visível para os commits criados pela integração; a validação real continua pendente de `workflow_dispatch`.
