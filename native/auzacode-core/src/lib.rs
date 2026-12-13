@@ -218,6 +218,7 @@ mod tests {
 
         let dir = TestDir::new();
         let outside = TestDir::new();
+        fs::write(outside.0.join("secret"), b"outside").expect("create outside file");
         symlink(&outside.0, dir.0.join("escape")).expect("create symlink");
         let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
 
