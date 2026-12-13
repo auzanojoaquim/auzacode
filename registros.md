@@ -102,7 +102,7 @@ Depois de obter acesso de escrita e publicar estes documentos:
 
 
 ### Auditoria de configuração do produto
-- `product.json` declara 49? [corrigido no próximo inventário se necessário] chaves de configuração, incluindo identidade e identificadores de aplicação Code - OSS/Microsoft.
+- `product.json` declara 46 chaves de configuração, incluindo identidade e identificadores de aplicação Code - OSS/Microsoft.
 - `defaultChatAgent.extensionId` é `GitHub.copilot`; `voiceWsUrl` aponta para `falcon-caas.mai.microsoft.com`.
 - `reportIssueUrl`, `licenseUrl` e `serverLicenseUrl` apontam para o repositório Microsoft VS Code.
 - `builtInExtensions` inclui três extensões de depuração publicadas sob `ms-vscode`.
