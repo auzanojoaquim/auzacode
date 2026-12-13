@@ -151,3 +151,13 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Ajustadas quebras de linha da facade para conformidade com o formato Rust padrão antes da primeira execução de `cargo fmt --check`.
 - A formatação ainda não foi verificada pelo executável rustfmt local, indisponível no ambiente. A verificação está configurada na CI.
 - Commit: `2fba532f47f590116949294c0c41fc6e1bd07180`.
+
+
+### Extensão do núcleo nativo — cancelamento cooperativo
+- O crate `auzacode-core` passou a expor `CancellationToken`, clonável entre tarefas, com cancelamento idempotente, consulta de estado, espera bloqueante e espera com timeout.
+- O estado partilhado usa `Arc`, `AtomicBool`, `Mutex` e `Condvar`; o cancelamento acorda todos os waiters. A API documenta que as esperas bloqueiam a thread e não devem ser chamadas directamente numa thread de executor async.
+- Adicionados testes para propagação entre clones, despertar de waiter, idempotência e timeout.
+- A facade de filesystem foi reforçada para rejeitar componentes symlink em caminhos existentes e pais de escrita, incluindo symlinks que apontam para dentro do próprio workspace. Adicionados testes para symlink interno e externo.
+- Isto ainda não implementa leitura cancelável do PTY: é apenas a primitiva de cancelamento necessária para o contrato posterior.
+- Commit da primitiva: `12d60cb0f1715bcdab5416380703f05adfb5b610`; reforço de symlink: `ea44f2f912ddade442e19cca4db2616779338d64`.
+- Nenhum teste Rust foi executado até ao momento; rustc/cargo/rustfmt não estão disponíveis no ambiente local. A CI contém os comandos de validação, mas a execução manual ainda é necessária devido à ausência de um novo run observado após commits feitos pela integração.
