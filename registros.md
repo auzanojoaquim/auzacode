@@ -145,3 +145,9 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Os ficheiros foram publicados em `auzacode-dev`. A compilação e os testes Rust ainda não foram executados neste ambiente; a validação depende da próxima execução Actions.
 - O workflow foi actualizado por commit da API de conteúdo. A consulta de execuções para o commit do workflow não devolveu run; é necessário confirmar no separador Actions ou executar manualmente `workflow_dispatch`. Não assumir que a pipeline foi disparada automaticamente.
 - Commits: filesystem/testes `032305fcf8d9077e235905d6de8ffd418b785a76`; gates Rust `f15dc3ed6b72c0422446636e0f2dece7050a3937`.
+
+
+### Revisão de formatação do núcleo Rust
+- Ajustadas quebras de linha da facade para conformidade com o formato Rust padrão antes da primeira execução de `cargo fmt --check`.
+- A formatação ainda não foi verificada pelo executável rustfmt local, indisponível no ambiente. A verificação está configurada na CI.
+- Commit: `2fba532f47f590116949294c0c41fc6e1bd07180`.
