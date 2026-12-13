@@ -136,14 +136,15 @@ Este plano parte do fork já existente do Code - OSS em `auzanojoaquim/auzacode`
 
 ## Fase 11 — Web e clientes móveis
 
-- Avaliar limites do Code - OSS no browser e separar funcionalidades incompatíveis.
-- Definir UX mobile específica: navegação, árvore de ficheiros, teclado, comandos, terminal e edição.
-- Adaptar layout a toque, ecrãs pequenos, teclado virtual e orientação.
-- Identificar serviços nativos indisponíveis em browser/mobile e fornecer capacidades alternativas.
-- Não introduzir Flutter/Dart; escolher tecnologias após protótipo e análise de compatibilidade.
-- Validar em dispositivos/emuladores e browsers reais.
+- Auditar e aproveitar o target mobile já existente no upstream: `build/next/mobile.ts`, `mobilePolicy.json`, `MOBILE.md`, `mobileSmoke.ts` e os scripts `bundle-mobile`, `test-mobile`, `smoketest-mobile` e `check-mobile-boundary`.
+- Distinguir o target actual (web mobile dedicado à experiência Agents/Sessions) de uma aplicação móvel completa com editor, workspace, terminal e depuração; não declarar que o segundo já existe.
+- Preservar os limites de dependências, a lista de contribuições revistas, os orçamentos experimentais e a segurança do output mobile.
+- Definir UX mobile AuzaCode progressivamente: navegação, árvore de ficheiros, teclado, comandos, terminal, edição e adaptação a toque/ecrãs pequenos.
+- Identificar serviços nativos indisponíveis em browser/mobile e definir capacidades alternativas ou execução remota opcional.
+- Não introduzir Flutter/Dart; seleccionar tecnologia de cliente apenas após protótipo e análise de compatibilidade.
+- Validar em browsers e dispositivos/emuladores reais; smoke test headless não substitui validação em dispositivo.
 
-**Aceitação:** matriz de funcionalidades por plataforma e fluxos principais utilizáveis em web e mobile.
+**Aceitação:** matriz de funcionalidades por plataforma; target upstream mobile preservado; fluxos mobile adicionais implementados e validados separadamente.
 
 ## Fase 12 — Distribuição, actualização e maturidade
 
@@ -185,3 +186,14 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 7. No fim de cada fase, actualizar `registros.md` e critérios de aceitação.
 
 A prioridade é concluir trabalho verificável, não apenas produzir commits ou marcar tarefas como concluídas.
+
+### Baseline detectada no fork (2026-12-13)
+
+- Código-base observado: Code - OSS `1.152.0`; Node indicado por `.nvmrc`: `24.22.3`; package manager declarado: `pnpm@12.26.0`.
+- O repositório contém `build/next/mobile.ts`, `mobilePolicy.json`, `MOBILE.md`, `mobileSmoke.ts` e testes/scripts de mobile upstream. O target é um pacote web mobile dedicado à experiência Agents/Sessions, não prova de uma IDE móvel completa.
+- `package.json` não declara scripts Rust nem existe `Cargo.toml` na raiz. A pesquisa de código por `Cargo.toml` e `JobObject` não encontrou resultados. A existência de `extensions/rust` refere-se à extensão de linguagem Rust, não a um runtime nativo AuzaCode.
+- `.github/workflows/pr.yml` é activado para pull requests dirigidos a `main` e `release/*`, e merge queue de `main`; não existe trigger `push` para `auzacode-dev`. A consulta de Actions para a branch devolveu zero execuções.
+- `product.json` ainda contém identidade Code - OSS/Microsoft, integração Copilot predefinida e endpoints Microsoft. Não alterar estes valores isoladamente antes de mapear os consumidores, licenças, serviços, autenticação, telemetria e requisitos de distribuição.
+- Ambiente de execução desta sessão: Node `22.16.0`; `pnpm`, `rustc` e `cargo` não instalados. A ligação directa a `github.com` por Git falhou por resolução DNS. Portanto, não foi possível clonar o monorepo nem executar builds/testes localmente.
+
+**Conclusão da baseline:** a branch contém essencialmente o upstream Code - OSS acrescido dos documentos de governação. Não foi encontrada implementação nativa Rust AuzaCode no código inspeccionado. O próximo trabalho técnico deve começar pela auditoria de identidade/serviços e desenho dos contratos Rust, sem marcar os itens herdados como implementados.
