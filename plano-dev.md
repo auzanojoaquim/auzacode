@@ -173,7 +173,7 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 | Assinaturas criptográficas | Parcial/por auditar | Definir cadeia de confiança e testes |
 | Isolamento de extensões | Pendente | Implementar na Fase 6 |
 | Windows Job Objects pré-spawn | Não implementado no código upstream inspeccionado | Integrar no ciclo de criação de processos antes de permitir execução; validar com testes Windows |
-| Leitura cancelável do PTY | Não localizada como contrato cancelável no código upstream inspeccionado | Definir semântica de cancelamento/backpressure e adaptar o stream/event subscription do PTY |
+| Leitura cancelável do PTY | Primitiva cooperativa `CancellationToken` criada no núcleo Rust; ainda não ligada ao PTY | Integrar token no contrato de leitura/stream PTY, definir backpressure e validar cancelamento end-to-end |
 | LSP e diagnósticos | Pendente | Implementar na Fase 7 |
 
 ## Ordem operacional imediata
@@ -192,7 +192,7 @@ A prioridade é concluir trabalho verificável, não apenas produzir commits ou 
 
 - Código-base observado: Code - OSS `1.152.0`; Node indicado por `.nvmrc`: `24.22.3`; package manager declarado: `pnpm@12.26.0`.
 - O repositório contém `build/next/mobile.ts`, `mobilePolicy.json`, `MOBILE.md`, `mobileSmoke.ts` e testes/scripts de mobile upstream. O target é um pacote web mobile dedicado à experiência Agents/Sessions, não prova de uma IDE móvel completa.
-- `package.json` não declara scripts Rust nem existe `Cargo.toml` na raiz. A pesquisa de código por `Cargo.toml` e `JobObject` não encontrou resultados. A existência de `extensions/rust` refere-se à extensão de linguagem Rust, não a um runtime nativo AuzaCode.
+- No momento da auditoria inicial, `package.json` não declarava scripts Rust e não existia `Cargo.toml` na raiz; a pesquisa por `JobObject` não encontrou resultados. Posteriormente foi criado um workspace Cargo mínimo em `Cargo.toml`. A existência de `extensions/rust` refere-se à extensão de linguagem Rust, não a um runtime nativo AuzaCode.
 - `.github/workflows/pr.yml` é activado para pull requests dirigidos a `main` e `release/*`, e merge queue de `main`; não existe trigger `push` para `auzacode-dev`. A consulta de Actions para a branch devolveu zero execuções.
 - `product.json` ainda contém identidade Code - OSS/Microsoft, `defaultChatAgent` definido como `GitHub.copilot`, `voiceWsUrl` apontado para um endpoint Microsoft e URLs de licença/issues da Microsoft. Não declara `extensionsGallery` nem `mcpGallery`, pelo que o serviço de galeria de extensões não fica configurado por este ficheiro. Não alterar estes valores isoladamente antes de mapear consumidores, licenças, serviços, autenticação, telemetria e requisitos de distribuição.
 - Ambiente de execução desta sessão: Node `22.16.0`; `pnpm`, `rustc` e `cargo` não instalados. A ligação directa a `github.com` por Git falhou por resolução DNS. Portanto, não foi possível clonar o monorepo nem executar builds/testes localmente.
