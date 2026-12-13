@@ -123,3 +123,13 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Checkout, Node `24.22.3`, instalação do pnpm e instalação de `libkrb5-dev` concluíram com sucesso.
 - A instalação `pnpm install --frozen-lockfile` estava em execução; typecheck, testes de build e validações mobile ainda não tinham começado.
 - Resultado final ainda não disponível; não classificar a baseline como aprovada.
+
+
+### Quarta execução da CI — falha em dependência nativa
+- Execução `49106740645` terminou com `failure`.
+- Checkout, Node `24.22.3`, setup pnpm e instalação de `libkrb5-dev` concluíram.
+- `pnpm install --frozen-lockfile` falhou no script de instalação de `native-keymap@3.5.0` (`node-gyp rebuild`).
+- O log reporta falha de `pkg-config` ao resolver as bibliotecas `x11` e `xkbfile`; os restantes checks foram ignorados por dependerem da instalação.
+- Correcção aplicada no workflow: adicionar `libx11-dev`, `libxkbfile-dev` e `pkg-config` à lista de pré-requisitos nativos, mantendo `libkrb5-dev`.
+- Commit da correcção: `d01c42f5d4d0dd09bfab6a1c142f77ca0611f67e`.
+- A correcção ainda precisa de ser validada por nova execução; não há checks aprovados nesta pipeline.
