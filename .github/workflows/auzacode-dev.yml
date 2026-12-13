@@ -1,0 +1,62 @@
+name: AuzaCode Development
+
+on:
+  push:
+    branches:
+      - auzacode-dev
+    paths-ignore:
+      - "**.md"
+      - "LICENSE*"
+      - "ThirdPartyNotices.txt"
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "LICENSE*"
+      - "ThirdPartyNotices.txt"
+  workflow_dispatch:
+
+concurrency:
+  group: auzacode-dev-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-baseline:
+    name: TypeScript and mobile baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check client
+        run: pnpm run typecheck-client
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      - name: Test build scripts
+        run: pnpm run test-build-scripts
+
+      - name: Test isolated mobile package
+        run: pnpm run test-mobile
+
+      - name: Check mobile dependency boundary
+        run: pnpm run check-mobile-boundary
