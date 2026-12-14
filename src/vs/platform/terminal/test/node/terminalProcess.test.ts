@@ -152,6 +152,30 @@ suite('TerminalProcess startup disposal', () => {
 		}
 	});
 
+	test('cancels a data reader without shutting down the PTY', async () => {
+		const fixture = createTerminal({
+			executable: process.execPath,
+			args: ['-e', 'process.stdout.write("AUZACODE_READ_READY"); setInterval(() => process.stdout.write("tick"), 10)']
+		});
+		const controller = new AbortController();
+		const reader = fixture.terminal.readData(controller.signal);
+		const firstRead = reader.next();
+		try {
+			assert.strictEqual(await fixture.terminal.start(), undefined);
+			const first = await firstRead;
+			assert.strictEqual(first.done, false);
+			assert.ok(first.value?.includes('AUZACODE_READ_READY'));
+			controller.abort();
+			assert.strictEqual((await reader.next()).done, true);
+			assert.strictEqual(fixture.observe().nativePtyPresent, true);
+		} finally {
+			controller.abort();
+			await reader.return(undefined);
+			await shutdown(fixture.terminal);
+			fixture.cleanup();
+		}
+	});
+
 	test('preserves invalid executable launch errors without spawning', async () => {
 		const fixture = createTerminal({ executable: '/nonexistent/terminal-startup-disposal-test' });
 		try {
