@@ -5,9 +5,7 @@
 //! must still apply process isolation and OS permissions at trust boundaries.
 
 use std::{
-    fmt,
-    fs,
-    io,
+    fmt, fs, io,
     path::{Component, Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -28,11 +26,13 @@ pub enum FsError {
 impl fmt::Display for FsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidRelativePath => f.write_str(
-                "path must be a non-empty relative path without traversal components",
-            ),
+            Self::InvalidRelativePath => {
+                f.write_str("path must be a non-empty relative path without traversal components")
+            }
             Self::OutsideWorkspace => f.write_str("path resolves outside the workspace root"),
-            Self::SymlinkNotAllowed => f.write_str("symbolic links are not accepted by this operation"),
+            Self::SymlinkNotAllowed => {
+                f.write_str("symbolic links are not accepted by this operation")
+            }
             Self::Io(error) => write!(f, "{error}"),
         }
     }
@@ -176,11 +176,7 @@ impl WorkspaceFs {
     /// the workspace. It is not race-free against a hostile concurrent
     /// process replacing path components; use OS-level directory handles
     /// and sandboxing for adversarial multi-user environments.
-    pub fn write_file(
-        &self,
-        relative: impl AsRef<Path>,
-        contents: &[u8],
-    ) -> Result<(), FsError> {
+    pub fn write_file(&self, relative: impl AsRef<Path>, contents: &[u8]) -> Result<(), FsError> {
         let path = self.resolve_for_write(relative.as_ref())?;
         if let Ok(metadata) = fs::symlink_metadata(&path) {
             if metadata.file_type().is_symlink() || !metadata.is_file() {
@@ -292,10 +288,8 @@ mod tests {
     impl TestDir {
         fn new() -> Self {
             let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "auzacode-fs-test-{}-{id}",
-                std::process::id()
-            ));
+            let path =
+                std::env::temp_dir().join(format!("auzacode-fs-test-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).expect("create test directory");
             Self(path)
         }
@@ -312,11 +306,10 @@ mod tests {
         let dir = TestDir::new();
         let workspace = WorkspaceFs::open(&dir.0).expect("open workspace");
 
-        workspace.write_file("hello.txt", b"auzacode").expect("write");
-        assert_eq!(
-            workspace.read_file("hello.txt").expect("read"),
-            b"auzacode"
-        );
+        workspace
+            .write_file("hello.txt", b"auzacode")
+            .expect("write");
+        assert_eq!(workspace.read_file("hello.txt").expect("read"), b"auzacode");
         assert_eq!(
             workspace.list_dir("").expect("list"),
             vec![PathBuf::from("hello.txt")]
