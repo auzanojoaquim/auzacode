@@ -205,10 +205,7 @@ impl<T> CancellableSender<T> {
 
 impl<T> CancellableReceiver<T> {
     /// Receives an item, cancellation, or channel disconnection.
-    pub fn recv(
-        &self,
-        cancellation: &CancellationToken,
-    ) -> ChannelEvent<T> {
+    pub fn recv(&self, cancellation: &CancellationToken) -> ChannelEvent<T> {
         loop {
             if cancellation.is_cancelled() {
                 return ChannelEvent::Cancelled;
@@ -445,7 +442,10 @@ mod tests {
             thread.join().expect("sender thread exits"),
             Err(ChannelSendError::Cancelled(2))
         );
-        assert_eq!(receiver.recv(&CancellationToken::new()), ChannelEvent::Item(1));
+        assert_eq!(
+            receiver.recv(&CancellationToken::new()),
+            ChannelEvent::Item(1)
+        );
     }
 
     #[test]
