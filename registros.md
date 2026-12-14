@@ -171,3 +171,18 @@ Depois de obter acesso de escrita e publicar estes documentos:
 - Head verificado de `auzacode-dev`: `c5de71513ea419da4c2e4fd548aa4fdd2d1bf39d`.
 - Head verificado de `main`: `b282b1ac7d9ade659e4789603d808dba7598f7d8`; não foi alterada.
 - O workflow actual contém os checks Rust e dependências nativas Kerberos/X11/XKB. Não há nova execução Actions visível para os commits criados pela integração; a validação real continua pendente de `workflow_dispatch`.
+
+
+## 2026-12-14 — Canal nativo com backpressure e leitura cancelável do PTY
+
+- Núcleo Rust: criado `cancellable_channel(capacity)`, canal limitado com `SyncSender`, envio/recepção cooperativos e cancelamento; a capacidade mínima efectiva é 1 para evitar um canal rendezvous acidental.
+- O envio verifica cancelamento e desconexão, mantendo o item quando a fila está cheia; a recepção distingue item, cancelamento e desconexão.
+- Adicionados testes para transferência, desconexão, bloqueio de sender cancelado e cancelamento do receiver.
+- CI da execução `49324033852` passou por `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` para o commit `b77b7abce613038df839a503f735a63d884376b5`. As dependências do sistema também instalaram correctamente; instalação pnpm e checks TypeScript/mobile ainda estavam em curso no momento deste registo.
+- O PTY upstream continua baseado em `node-pty`, eventos `onData` e flow control por high/low watermarks. Não se deve substituir este fluxo por uma fila Rust isolada sem desenhar o transporte IPC e a semântica de acknowledgements.
+- Em `TerminalProcess`, implementado `readData(signal)` como AsyncGenerator: cada consumidor tem subscrições próprias; abortar termina apenas o leitor, não mata o processo; no exit normal, os dados já enfileirados são drenados; listeners são libertados no `finally`.
+- A interface `ITerminalChildProcess` expõe o método como opcional para compatibilidade com implementações alternativas.
+- Adicionado teste de integração que inicia um processo nativo, lê um marcador de stdout, aborta o reader e confirma que o PTY continua vivo antes do shutdown.
+- Commits: canal Rust `3369550771ecf221435e0c947aa8af8ff024e150`; correcção rustfmt `470ecffaa2542a5398d4b4ff61944cf52bfd86865`; reader PTY `5983e6f73bc6cecd3e4c9fbf46f2358c5e3073b3`; interface `0cecb4ec7724333235e2ddf99e74c5cc66cf8c54`; teste `b77b7abce613038df839a503f735a63d884376b5`.
+- Estado de validação: Rust passou em CI na execução 19. A validação do TypeScript, teste de integração do PTY e checks mobile ainda aguardam resultado final da mesma execução.
+- Limitação: o canal Rust ainda não está ligado ao PTY por FFI/IPC; a leitura cancelável actual é uma API TypeScript de consumidor e o canal Rust é um primitivo nativo para futura ponte. Não declarar integração end-to-end Rust/PTy concluída.
