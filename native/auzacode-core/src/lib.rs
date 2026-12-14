@@ -9,6 +9,7 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
         Arc, Condvar, Mutex,
     },
     time::Duration,
@@ -135,6 +136,91 @@ impl CancellationToken {
 impl Default for CancellationToken {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Result of reading from a cancellation-aware bounded channel.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ChannelEvent<T> {
+    Item(T),
+    Cancelled,
+    Disconnected,
+}
+
+/// Error returned when a cancellation-aware send cannot complete.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ChannelSendError<T> {
+    Cancelled(T),
+    Disconnected(T),
+}
+
+/// Sender for a bounded channel that periodically checks cancellation.
+#[derive(Debug)]
+pub struct CancellableSender<T> {
+    sender: SyncSender<T>,
+}
+
+/// Receiver for a bounded channel that periodically checks cancellation.
+#[derive(Debug)]
+pub struct CancellableReceiver<T> {
+    receiver: Receiver<T>,
+}
+
+/// Creates a bounded channel suitable for bridging native event streams.
+///
+/// A bounded queue provides backpressure. Both send and receive operations
+/// periodically observe the supplied cancellation token.
+pub fn cancellable_channel<T>(capacity: usize) -> (CancellableSender<T>, CancellableReceiver<T>) {
+    let (sender, receiver) = mpsc::sync_channel(capacity.max(1));
+    (
+        CancellableSender { sender },
+        CancellableReceiver { receiver },
+    )
+}
+
+impl<T> CancellableSender<T> {
+    /// Sends an item unless cancellation or receiver disconnection occurs.
+    pub fn send(
+        &self,
+        mut item: T,
+        cancellation: &CancellationToken,
+    ) -> Result<(), ChannelSendError<T>> {
+        loop {
+            if cancellation.is_cancelled() {
+                return Err(ChannelSendError::Cancelled(item));
+            }
+            match self.sender.try_send(item) {
+                Ok(()) => return Ok(()),
+                Err(TrySendError::Disconnected(value)) => {
+                    return Err(ChannelSendError::Disconnected(value));
+                }
+                Err(TrySendError::Full(value)) => {
+                    item = value;
+                    cancellation.wait_cancelled_timeout(Duration::from_millis(10));
+                }
+            }
+        }
+    }
+}
+
+impl<T> CancellableReceiver<T> {
+    /// Receives an item, cancellation, or channel disconnection.
+    pub fn recv(
+        &self,
+        cancellation: &CancellationToken,
+    ) -> ChannelEvent<T> {
+        loop {
+            if cancellation.is_cancelled() {
+                return ChannelEvent::Cancelled;
+            }
+            match self.receiver.try_recv() {
+                Ok(value) => return ChannelEvent::Item(value),
+                Err(TryRecvError::Disconnected) => return ChannelEvent::Disconnected,
+                Err(TryRecvError::Empty) => {
+                    cancellation.wait_cancelled_timeout(Duration::from_millis(10));
+                }
+            }
+        }
     }
 }
 
@@ -331,6 +417,43 @@ mod tests {
             workspace.write_file("/tmp/outside", b"x"),
             Err(FsError::InvalidRelativePath)
         ));
+    }
+
+    #[test]
+    fn cancellable_channel_transfers_items_and_reports_disconnect() {
+        let (sender, receiver) = cancellable_channel(2);
+        let token = CancellationToken::new();
+
+        sender.send(42, &token).expect("send item");
+        assert_eq!(receiver.recv(&token), ChannelEvent::Item(42));
+
+        drop(sender);
+        assert_eq!(receiver.recv(&token), ChannelEvent::Disconnected);
+    }
+
+    #[test]
+    fn cancellable_channel_stops_a_blocked_sender() {
+        let (sender, receiver) = cancellable_channel(1);
+        let token = CancellationToken::new();
+        sender.send(1, &token).expect("fill bounded channel");
+
+        let send_token = token.clone();
+        let thread = std::thread::spawn(move || sender.send(2, &send_token));
+        token.cancel();
+
+        assert_eq!(
+            thread.join().expect("sender thread exits"),
+            Err(ChannelSendError::Cancelled(2))
+        );
+        assert_eq!(receiver.recv(&CancellationToken::new()), ChannelEvent::Item(1));
+    }
+
+    #[test]
+    fn cancellable_channel_receiver_observes_cancellation() {
+        let (_sender, receiver) = cancellable_channel::<u8>(1);
+        let token = CancellationToken::new();
+        token.cancel();
+        assert_eq!(receiver.recv(&token), ChannelEvent::Cancelled);
     }
 
     #[test]
