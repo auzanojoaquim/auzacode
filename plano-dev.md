@@ -164,8 +164,8 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 
 | Item | Estado de referência | Próxima acção |
 |---|---|---|
-| Filesystem facade | Implementação inicial em `native/auzacode-core` (não validada em runner) | Executar fmt, clippy e testes; rever integração e hardening contra TOCTOU |
-| Testes da facade | Testes unitários iniciais escritos, ainda não executados | Ampliar casos e validar em CI por SO |
+| Filesystem facade | Implementada inicialmente; `fmt`, `clippy` e testes unitários passaram em CI Linux (execução 19) | Ampliar testes Windows/macOS; substituir resolução por caminhos por APIs de handles/atómicas para mitigar TOCTOU |
+| Testes da facade | Testes unitários executados e aprovados em CI Linux (execução 19) | Adicionar matriz multiplataforma e casos concorrentes/TOCTOU |
 | Broker universal | Pendente | Implementar na Fase 5 |
 | Instalador transaccional | Pendente | Implementar na Fase 6 |
 | Rollback de extensões | Pendente | Implementar na Fase 6 |
@@ -173,7 +173,7 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 | Assinaturas criptográficas | Parcial/por auditar | Definir cadeia de confiança e testes |
 | Isolamento de extensões | Pendente | Implementar na Fase 6 |
 | Windows Job Objects pré-spawn | Não implementado no código upstream inspeccionado | Integrar no ciclo de criação de processos antes de permitir execução; validar com testes Windows |
-| Leitura cancelável do PTY | Primitiva cooperativa `CancellationToken` criada no núcleo Rust; ainda não ligada ao PTY | Integrar token no contrato de leitura/stream PTY, definir backpressure e validar cancelamento end-to-end |
+| Leitura cancelável do PTY | `TerminalProcess.readData(AbortSignal)` implementado com cancelamento por consumidor, drenagem até exit normal e teste de integração escrito; CI de TypeScript ainda pendente | Validar typecheck/teste real e integrar com fluxo IPC/broker sem quebrar consumidores existentes |
 | LSP e diagnósticos | Pendente | Implementar na Fase 7 |
 
 ## Ordem operacional imediata
