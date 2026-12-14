@@ -828,6 +828,8 @@ export interface ITerminalChildProcess {
 
 	readonly onProcessData: Event<IProcessDataEvent | string>;
 	readonly onProcessReady: Event<IProcessReadyEvent>;
+	/** Optional cancellation-aware reader for terminal output. */
+	readData?(signal: AbortSignal): AsyncIterableIterator<IProcessDataEvent | string>;
 	readonly onProcessReplayComplete?: Event<void>;
 	readonly onDidChangeProperty: Event<IProcessProperty>;
 	readonly onProcessExit: Event<number | undefined>;
