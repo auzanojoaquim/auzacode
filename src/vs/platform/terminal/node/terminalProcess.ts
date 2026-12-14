@@ -125,6 +125,61 @@ export class TerminalProcess extends Disposable implements ITerminalChildProcess
 
 	private readonly _onProcessData = this._register(new Emitter<string>());
 	readonly onProcessData = this._onProcessData.event;
+
+	/**
+	 * Reads terminal output until the process exits or the supplied signal is aborted.
+	 * Aborting this reader only detaches this consumer; it does not stop the PTY.
+	 * The iterator drains output already queued before a normal process exit.
+	 */
+	async *readData(signal: AbortSignal): AsyncGenerator<string> {
+		const queue: string[] = [];
+		let wake: (() => void) | undefined;
+		let finished = false;
+		let aborted = signal.aborted;
+		const notify = () => {
+			const resolve = wake;
+			wake = undefined;
+			resolve?.();
+		};
+		const dataListener = this.onProcessData(data => {
+			if (!finished && !aborted) {
+				queue.push(data);
+				notify();
+			}
+		});
+		const exitListener = this.onProcessExit(() => {
+			finished = true;
+			notify();
+		});
+		const abortListener = () => {
+			aborted = true;
+			queue.length = 0;
+			notify();
+		};
+		if (!aborted) {
+			signal.addEventListener('abort', abortListener, { once: true });
+		}
+
+		try {
+			while (!aborted && (queue.length > 0 || !finished)) {
+				if (queue.length > 0) {
+					yield queue.shift()!;
+					continue;
+				}
+				await new Promise<void>(resolve => {
+					wake = resolve;
+					if (aborted || finished || queue.length > 0) {
+						notify();
+					}
+				});
+			}
+		} finally {
+			finished = true;
+			dataListener.dispose();
+			exitListener.dispose();
+			signal.removeEventListener('abort', abortListener);
+		}
+	}
 	private readonly _onProcessReady = this._register(new Emitter<IProcessReadyEvent>());
 	readonly onProcessReady = this._onProcessReady.event;
 	private readonly _onDidChangeProperty = this._register(new Emitter<IProcessProperty>());
