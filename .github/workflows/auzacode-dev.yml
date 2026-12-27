@@ -67,6 +67,11 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=8192
 
+      - name: Type-check Node.js unit tests
+        run: pnpm run typecheck-test-unit
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
       - name: Test build scripts
         run: pnpm run test-build-scripts
 
