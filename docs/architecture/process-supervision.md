@@ -1,0 +1,75 @@
+# AuzaCode Process Supervision — Architecture Decision
+
+**Status:** accepted contract; platform backends not implemented  
+**Scope:** native task/build processes and the future PTY bridge  
+**Owner:** AuzaCode native runtime
+
+## Goals
+
+- Give every managed process a stable supervisor-local handle independent of its OS PID.
+- Model spawn, running, graceful termination, forced termination, exit and spawn failure explicitly.
+- Make termination deadlines deterministic and testable with a monotonic clock.
+- Prevent a child from executing before the platform backend has attached it to the required containment boundary.
+- Preserve the upstream Code - OSS PTY lifecycle until a compatible adapter and IPC contract are proven.
+
+## Current implementation
+
+The file `native/auzacode-core/src/process.rs` contains the platform-neutral lifecycle registry. It is deliberately not an OS process launcher. It tracks a process before spawn, records the PID only after a successful spawn, allows graceful termination followed by one force-kill escalation, and rejects invalid state transitions.
+
+The lifecycle contract is covered by Rust unit tests for normal exit, graceful-to-forced escalation, spawn failure, invalid transitions, unknown handles and deadline overflow.
+
+## Required backend contract
+
+A platform backend must not report a process as `Running` until all required containment has been applied. The backend must retain the OS handles needed to wait for exit and terminate the complete managed process tree. PID-only bookkeeping is insufficient because PIDs can be reused and descendants can outlive the direct child.
+
+### Windows
+
+The required launch order for a process managed by a Job Object is:
+
+1. Create the Job Object and configure its limits and `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` policy.
+2. Create the child with `CreateProcessW` and `CREATE_SUSPENDED`.
+3. Assign the suspended process handle to the Job Object.
+4. If assignment fails, terminate the still-suspended child, close all acquired handles and report spawn failure.
+5. Resume the primary thread only after successful assignment.
+6. Retain the process and Job Object handles until exit/release.
+
+Calling `AssignProcessToJobObject` after an ordinary `Command::spawn` is not an acceptable substitute: the child may already have executed and created descendants. Nested-job restrictions, host-job policy, breakaway flags, access rights and cleanup must be tested on supported Windows versions. A PTY/ConPTY launch must be integrated without bypassing the pre-execution containment sequence.
+
+### Linux and macOS
+
+The backend must establish a process-group/session boundary before executing untrusted build/task commands, then signal and reap the managed tree. Resource controls differ by platform: Linux cgroups are not assumed available, and macOS does not provide an equivalent general-purpose Job Object. The capability report must describe the actual enforcement level rather than imply parity.
+
+## PTY integration constraints
+
+The current upstream terminal uses `node-pty`, `onData`, `onExit`, IPC through `ptyHost`, and explicit character acknowledgements for flow control. A second asynchronous reader must not acknowledge bytes independently of the existing consumer, otherwise shared flow-control accounting can resume the PTY too early. An unbounded side queue is also unacceptable.
+
+Before connecting the Rust channel to the PTY, define:
+- one owner for each data acknowledgement;
+- bounded buffering and an explicit overflow policy;
+- cancellation semantics that detach a reader without killing the PTY;
+- ordering and draining rules for data versus exit;
+- protocol versioning, disconnect handling and backpressure across IPC.
+
+`TerminalProcess.readData(AbortSignal)` is currently a TypeScript consumer API. It is not yet a Rust/PTY integration and must not be presented as one.
+
+## Security and reliability invariants
+
+- No child executes before its required containment boundary is established.
+- A failed containment step fails closed: terminate the suspended/unreleased child and return an error.
+- Every acquired OS handle has one clear owner and is closed on every success/failure path.
+- Graceful termination is time-bounded; force escalation is idempotent.
+- Exit notification is distinct from termination request.
+- Cancellation of a reader is distinct from cancellation of the process.
+- Platform capability differences are explicit and testable.
+
+## Acceptance criteria
+
+- Windows tests prove that the child cannot create descendants before Job Object assignment and that closing/terminating the managed job cleans up descendants.
+- Linux/macOS tests prove process-group membership, graceful signal, forced escalation and child reaping.
+- Failure-injection tests cover each step of the launch sequence and handle cleanup.
+- PTY integration tests cover data ordering, acknowledgements, bounded queues, cancellation, exit and IPC disconnect.
+- CI compiles and tests the native crate on Linux, Windows and macOS before the feature is considered cross-platform.
+
+## Explicitly not complete
+
+This decision document and the lifecycle registry do not yet spawn processes, create Job Objects, establish Unix process groups, enforce resource limits, or connect the Rust runtime to `node-pty`. Those remain implementation work.
