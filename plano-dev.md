@@ -60,6 +60,8 @@ Este plano parte do fork já existente do Code - OSS em `auzanojoaquim/auzacode`
 
 ## Fase 4 — Processos, tarefas e terminal
 
+Contrato de arquitectura: [`docs/architecture/process-supervision.md`](docs/architecture/process-supervision.md). O crate já contém um registo de ciclo de vida multiplataforma (`ProcessSupervisor`), mas ainda não cria processos nem aplica isolamento no SO.
+
 - Integrar o gestor no ciclo existente: `NodePtyHostStarter` inicia o processo separado `ptyHostMain`; `PtyHostService` gere IPC, heartbeat e reinício; `TerminalProcess` cria o PTY através de `node-pty`.
 - Definir gestor de processos e tarefas com cancelamento e timeouts sem quebrar a persistência/reconexão do terminal upstream.
 - Implementar leitura cancelável de PTY sem bloquear o runtime; o upstream actual expõe eventos `onData` e subscrições descartáveis, não um contrato de leitura Rust cancelável.
@@ -172,8 +174,8 @@ Os itens abaixo vêm de registos anteriores e não devem ser considerados implem
 | WASM/WASI | Parcial/por auditar | Avaliar e integrar com threat model |
 | Assinaturas criptográficas | Parcial/por auditar | Definir cadeia de confiança e testes |
 | Isolamento de extensões | Pendente | Implementar na Fase 6 |
-| Windows Job Objects pré-spawn | Não implementado no código upstream inspeccionado | Integrar no ciclo de criação de processos antes de permitir execução; validar com testes Windows |
-| Leitura cancelável do PTY | `TerminalProcess.readData(AbortSignal)` implementado com cancelamento por consumidor, drenagem até exit normal e teste de integração escrito; CI de TypeScript ainda pendente | Validar typecheck/teste real e integrar com fluxo IPC/broker sem quebrar consumidores existentes |
+| Supervisor nativo — ciclo de vida | Implementado em `native/auzacode-core/src/process.rs`: handles estáveis, estados, saída, falha de spawn e escalonamento graceful/force; validação CI em curso | Ligar a backends reais e acrescentar matriz Windows/macOS/Linux |\n| Windows Job Objects pré-spawn | Não implementado | Criar processo suspenso, associar ao Job Object e só depois retomar; validar em runner Windows real |
+| Leitura cancelável do PTY | API TypeScript e teste de integração escritos; `typecheck-client` passou na execução `49324033852`; execução real do teste PTY ainda não foi adicionada à CI | Executar o teste específico em runner, rever limites de buffer/ack e integrar com IPC/broker sem quebrar consumidores |
 | LSP e diagnósticos | Pendente | Implementar na Fase 7 |
 
 ## Ordem operacional imediata
