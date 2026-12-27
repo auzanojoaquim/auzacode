@@ -82,11 +82,7 @@ impl ProcessSupervisor {
     }
 
     /// Records the operating-system PID after a successful spawn.
-    pub fn mark_started(
-        &mut self,
-        handle: ProcessHandle,
-        pid: u32,
-    ) -> Result<(), SupervisorError> {
+    pub fn mark_started(&mut self, handle: ProcessHandle, pid: u32) -> Result<(), SupervisorError> {
         self.transition(handle, "mark_started", |status| match status {
             ProcessStatus::Starting => Some(ProcessStatus::Running { pid }),
             _ => None,
@@ -224,7 +220,9 @@ mod tests {
             supervisor.status(handle),
             Some(&ProcessStatus::Running { pid: 4242 })
         );
-        supervisor.mark_exited(handle, Some(0)).expect("mark exited");
+        supervisor
+            .mark_exited(handle, Some(0))
+            .expect("mark exited");
         assert_eq!(
             supervisor.status(handle),
             Some(&ProcessStatus::Exited { code: Some(0) })
@@ -293,10 +291,7 @@ mod tests {
             })
         ));
         assert_eq!(supervisor.len(), 1);
-        assert!(matches!(
-            supervisor.status(ProcessHandle(999)),
-            None
-        ));
+        assert!(matches!(supervisor.status(ProcessHandle(999)), None));
         assert!(matches!(
             supervisor.mark_exited(ProcessHandle(999), Some(0)),
             Err(SupervisorError::UnknownProcess(_))
