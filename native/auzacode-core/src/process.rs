@@ -100,10 +100,11 @@ impl ProcessSupervisor {
         reason: impl Into<String>,
     ) -> Result<(), SupervisorError> {
         let reason = reason.into();
-        self.transition(handle, "mark_failed", |_| {
-            Some(ProcessStatus::Failed {
+        self.transition(handle, "mark_failed", |status| match status {
+            ProcessStatus::Starting => Some(ProcessStatus::Failed {
                 reason: reason.clone(),
-            })
+            }),
+            _ => None,
         })
     }
 
@@ -151,7 +152,7 @@ impl ProcessSupervisor {
             ProcessStatus::Terminating { .. } => Ok(None),
             other => Err(SupervisorError::InvalidTransition {
                 handle,
-                status: other.clone(),
+                status: (*other).clone(),
                 operation: "escalate_if_due",
             }),
         }
