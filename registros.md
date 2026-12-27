@@ -1,5 +1,18 @@
 # AuzaCode — Registos de Desenvolvimento
 
+## 2026-12-27 — Supervisor nativo de processos e reforço da CI
+
+- Criado `native/auzacode-core/src/process.rs` com `ProcessSupervisor`, identificadores locais estáveis e estados explícitos `Starting`, `Running`, `Terminating`, `Exited` e `Failed`.
+- O contrato suporta pedido de terminação graceful, deadline monotónico fornecido pelo chamador, escalonamento para force-kill apenas uma vez e rejeição de transições inválidas. O módulo não cria nem termina processos do sistema operativo.
+- Adicionados testes unitários para arranque/saída, escalonamento após deadline, falha de spawn, transições inválidas, handles desconhecidos e overflow do deadline.
+- Criado `docs/architecture/process-supervision.md` com sequência obrigatória de Windows Job Objects (`CREATE_SUSPENDED` → atribuição ao Job Object → `ResumeThread`), diferenças Unix, invariantes de segurança e limitações de integração com PTY.
+- A CI passou a executar `pnpm run typecheck-test-unit` além do typecheck do cliente.
+- Primeira execução após a implementação (`52095565904`) falhou em `cargo fmt --check`: o código ainda não estava formatado. Correcção de formatação aplicada.
+- Segunda execução (`52095696360`) passou `cargo fmt --check`, mas Clippy detectou `redundant_pattern_matching` num teste. Correcção aplicada com `.is_none()`.
+- Execução actual: `52095839046`, commit `3c5dae6f2f3e1ba3f268fb40958b6cf077149562`; estado observado: em curso. Ainda não há confirmação de Rust tests, TypeScript, build scripts ou mobile nesta execução.
+- O head de `main` foi verificado como `b282b1ac7d9ade659e4789603d808dba7598f7d8`; as alterações foram feitas exclusivamente em `auzacode-dev`.
+- Limitação explícita: não existe ainda backend de processos Windows/Linux/macOS, Job Objects, grupos de processos Unix, limites de recursos ou integração Rust/PTY. A próxima etapa é validar o contrato na CI, adicionar execução de teste PTY e implementar backends reais com testes multiplataforma.
+
 Este ficheiro mantém um histórico factual. Acrescentar entradas cronológicas; não apagar falhas ou decisões antigas sem preservar o contexto.
 
 ## 2026-12-13 — Repositório e decisões de base
