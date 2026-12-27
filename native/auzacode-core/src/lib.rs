@@ -4,7 +4,6 @@
 //! It is a path-confinement layer, not an operating-system sandbox. Callers
 //! must still apply process isolation and OS permissions at trust boundaries.
 
-
 pub mod process;
 
 use std::{
