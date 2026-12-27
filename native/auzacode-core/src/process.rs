@@ -291,7 +291,7 @@ mod tests {
             })
         ));
         assert_eq!(supervisor.len(), 1);
-        assert!(matches!(supervisor.status(ProcessHandle(999)), None));
+        assert!(supervisor.status(ProcessHandle(999)).is_none());
         assert!(matches!(
             supervisor.mark_exited(ProcessHandle(999), Some(0)),
             Err(SupervisorError::UnknownProcess(_))
