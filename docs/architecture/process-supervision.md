@@ -1,6 +1,6 @@
 # AuzaCode Process Supervision — Architecture Decision
 
-**Status:** accepted contract; platform backends not implemented  
+**Status:** partial implementation; POSIX process-group backend implemented, Windows Job Object backend pending  
 **Scope:** native task/build processes and the future PTY bridge  
 **Owner:** AuzaCode native runtime
 
@@ -16,7 +16,7 @@
 
 The file `native/auzacode-core/src/process.rs` contains the platform-neutral lifecycle registry. It is deliberately not an OS process launcher. It tracks a process before spawn, records the PID only after a successful spawn, allows graceful termination followed by one force-kill escalation, and rejects invalid state transitions.
 
-The lifecycle contract is covered by Rust unit tests for normal exit, graceful-to-forced escalation, spawn failure, invalid transitions, unknown handles and deadline overflow.
+The lifecycle contract is covered by Rust unit tests for normal exit, graceful-to-forced escalation, spawn failure, invalid transitions, unknown handles and deadline overflow. The POSIX backend in `native/auzacode-core/src/process/unix.rs` starts commands in a fresh process group before execution and exposes group-wide `SIGTERM`/`SIGKILL` plus direct-child wait/reap operations. Tests cover group termination and normal exit.
 
 ## Required backend contract
 
@@ -37,7 +37,9 @@ Calling `AssignProcessToJobObject` after an ordinary `Command::spawn` is not an 
 
 ### Linux and macOS
 
-The backend must establish a process-group/session boundary before executing untrusted build/task commands, then signal and reap the managed tree. Resource controls differ by platform: Linux cgroups are not assumed available, and macOS does not provide an equivalent general-purpose Job Object. The capability report must describe the actual enforcement level rather than imply parity.
+**Implemented baseline:** `UnixProcessGroup::spawn` uses the standard library's `CommandExt::process_group(0)` so the child starts in a new process group. The backend can send `SIGTERM` or `SIGKILL` to the group and wait/reap the direct child. This is process-tree coordination for descendants that remain in the group; it is not a sandbox. A descendant can deliberately create a new session/process group, and process groups do not impose CPU, memory, filesystem or network limits. The current API does not automatically kill a group on `Drop`; the owner must explicitly signal and reap it.
+
+Linux cgroups are not assumed available, and macOS does not provide an equivalent general-purpose Job Object. Future capability reporting must describe the actual enforcement level rather than imply parity.
 
 ## PTY integration constraints
 
@@ -65,11 +67,11 @@ Before connecting the Rust channel to the PTY, define:
 ## Acceptance criteria
 
 - Windows tests prove that the child cannot create descendants before Job Object assignment and that closing/terminating the managed job cleans up descendants.
-- Linux/macOS tests prove process-group membership, graceful signal, forced escalation and child reaping.
+- Linux/macOS tests prove process-group membership, graceful signal, forced escalation and child reaping. Initial tests for group signals and direct-child reaping exist; stronger descendant-lifecycle assertions remain pending.
 - Failure-injection tests cover each step of the launch sequence and handle cleanup.
 - PTY integration tests cover data ordering, acknowledgements, bounded queues, cancellation, exit and IPC disconnect.
 - CI compiles and tests the native crate on Linux, Windows and macOS before the feature is considered cross-platform.
 
 ## Explicitly not complete
 
-This decision document and the lifecycle registry do not yet spawn processes, create Job Objects, establish Unix process groups, enforce resource limits, or connect the Rust runtime to `node-pty`. Those remain implementation work.
+The POSIX backend now spawns into a process group and signals that group, but it does not enforce resource limits or prevent descendants from escaping the group. The Windows backend, PTY integration, IPC bridge and resource-control policies remain unimplemented.
