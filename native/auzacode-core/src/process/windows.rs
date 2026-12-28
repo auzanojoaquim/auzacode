@@ -149,7 +149,7 @@ impl WindowsJobProcess {
         }
 
         let mut command_line = Vec::new();
-        append_quoted_argument(&mut command_line, executable.as_slice())?;
+        append_quoted_argument(&mut command_line, &executable[..executable.len() - 1])?;
         for argument in arguments {
             command_line.push(b' ' as u16);
             let argument = wide_null(argument.as_os_str())?;
