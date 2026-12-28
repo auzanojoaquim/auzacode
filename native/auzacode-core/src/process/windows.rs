@@ -372,10 +372,18 @@ fn append_quoted_argument(output: &mut Vec<u16>, argument: &[u16]) -> io::Result
 mod tests {
     use super::*;
 
+    fn command_processor() -> OsString {
+        let system_root = std::env::var_os("SystemRoot").expect("SystemRoot is set");
+        Path::new(&system_root)
+            .join("System32")
+            .join("cmd.exe")
+            .into_os_string()
+    }
+
     #[test]
     fn starts_a_suspended_child_only_after_job_assignment() {
         let process = WindowsJobProcess::spawn(
-            "cmd.exe",
+            command_processor(),
             &[OsString::from("/C"), OsString::from("exit 23")],
             None,
         )
@@ -387,7 +395,7 @@ mod tests {
     #[test]
     fn job_termination_stops_the_managed_command_tree() {
         let process = WindowsJobProcess::spawn(
-            "cmd.exe",
+            command_processor(),
             &[
                 OsString::from("/C"),
                 OsString::from("ping -n 30 127.0.0.1 >NUL"),
