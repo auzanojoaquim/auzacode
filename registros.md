@@ -1,5 +1,17 @@
 # AuzaCode — Registos de Desenvolvimento
 
+## 2026-12-28 — Backend POSIX e matriz multiplataforma
+
+- A execução `52095839046` terminou com sucesso: Rust formatting, Clippy, testes do workspace, typecheck do cliente, typecheck dos testes unitários, scripts de build e verificações mobile passaram.
+- Criado `native/auzacode-core/src/process/unix.rs`: `UnixProcessGroup::spawn` coloca cada comando num novo grupo POSIX antes de executar; fornece SIGTERM/SIGKILL ao grupo, polling e wait/reap do filho directo.
+- Testes adicionados para terminação do grupo, sinal graceful e saída normal. Estes testes ainda precisam de demonstrar explicitamente a limpeza de descendentes em Linux e macOS.
+- O backend POSIX não é sandbox: descendentes podem criar nova sessão/grupo; não impõe limites de CPU/memória e não elimina automaticamente o grupo em Drop. O proprietário deve sinalizar e recolher o processo.
+- Criado workflow `native-platform-matrix` com runners Ubuntu, Windows e macOS para format, Clippy e testes Rust. A primeira edição continha um erro de sintaxe na expressão `runs-on`, causando runs sem jobs (`52205289784`, `52205315764`, `52205328727`); corrigido em `b8431293d7d2f3993811f0b517072925bdb5be26`.
+- Run após a correcção: `52205356438`; estava pendente na última consulta. Não declarar a matriz aprovada antes do resultado dos três runners.
+- A CI anterior `52095839046` confirmou todos os passos do baseline TypeScript/mobile e os checks Rust no Linux.
+- Documentação de arquitectura e plano actualizados. O estado do Windows Job Objects permanece pendente; o backend POSIX é uma primeira camada de gestão de processos, não isolamento de segurança.
+- A branch `main` não foi modificada.
+
 ## 2026-12-27 — Supervisor nativo de processos e reforço da CI
 
 - Criado `native/auzacode-core/src/process.rs` com `ProcessSupervisor`, identificadores locais estáveis e estados explícitos `Starting`, `Running`, `Terminating`, `Exited` e `Failed`.
