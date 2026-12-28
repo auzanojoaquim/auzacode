@@ -9,7 +9,7 @@
 - Adicionados testes Windows para execução com exit code conhecido, terminação do Job Object e escaping de argumentos com espaços/barras finais.
 - Limitações actuais: herda o ambiente do processo pai; não herda stdin/stdout/stderr; ainda não fornece sinal graceful por CTRL_BREAK, limites de CPU/memória/I/O, nem integração com a registry `ProcessSupervisor` ou PTY.
 - A matriz de CI executa Rust em Ubuntu, Windows e macOS. Run `52205356438` teve o runner Ubuntu concluído com sucesso, mas foi cancelado quando a alteração seguinte foi enviada, antes de confirmar Windows/macOS.
-- Run da revisão com o backend Windows e teste de grupo POSIX: `52205622243`; estado em curso na última consulta. Nenhuma aprovação multiplataforma deve ser declarada até os três runners concluírem.
+- Run da revisão com o backend Windows e teste de grupo POSIX: `52205622243`; o runner Ubuntu falhou apenas em `cargo fmt --check` por duas quebras de linha em `windows.rs`. A formatação foi corrigida em `9ee9edc4ab15a8f430cae3a75336f3cf0e164f84`. Nova execução: `52205717299`, pendente/sem jobs listados na última consulta. Nenhuma aprovação multiplataforma deve ser declarada até os três runners concluírem.
 - O backend POSIX e o backend Windows são implementações iniciais distintas; nenhum deles constitui sandbox completo nem substitui o isolamento de extensões.
 - `main` continua no commit `b282b1ac7d9ade659e4789603d808dba7598f7d8`; alterações apenas em `auzacode-dev`.
 
