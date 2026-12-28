@@ -6,6 +6,9 @@
 
 use std::collections::HashMap;
 
+#[cfg(unix)]
+pub mod unix;
+
 /// Stable identifier assigned by a supervisor to one managed process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ProcessHandle(u64);
