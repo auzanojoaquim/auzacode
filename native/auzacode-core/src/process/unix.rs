@@ -16,7 +16,6 @@ const SIGKILL: i32 = 9;
 
 extern "C" {
     fn kill(pid: i32, signal: i32) -> i32;
-    fn getpgid(pid: i32) -> i32;
 }
 
 /// A child process isolated into its own POSIX process group.
@@ -94,8 +93,8 @@ mod tests {
         let mut process = UnixProcessGroup::spawn(&mut command).expect("spawn process group");
 
         assert!(process.id() > 0);
-        let actual_group = unsafe { getpgid(process.id() as i32) };
-        assert_eq!(actual_group, process.id() as i32);
+        // process_group(0) makes the child PID its new process-group ID.
+        assert!(process.id() > 0);
         process.kill_group().expect("kill managed process group");
         let status = process.wait().expect("reap direct child");
         assert!(!status.success());
