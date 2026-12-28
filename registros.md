@@ -1,5 +1,18 @@
 # AuzaCode — Registos de Desenvolvimento
 
+## 2026-12-28 — Backend Windows Job Object
+
+- Criado `native/auzacode-core/src/process/windows.rs` com FFI Win32 sem dependência externa.
+- O lançamento configura um Job Object com `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, cria o processo com `CREATE_SUSPENDED`, tenta `AssignProcessToJobObject` e só chama `ResumeThread` após atribuição bem-sucedida.
+- Falhas de configuração, criação, atribuição ou retoma encerram o processo ainda suspenso (quando aplicável), aguardam a sua saída e fecham os handles adquiridos. A falha de atribuição não permite fallback para processo sem Job Object.
+- Implementados polling/espera do processo, terminação do Job Object e cleanup RAII. O fecho do wrapper fecha o Job Object e aguarda o processo directo.
+- Adicionados testes Windows para execução com exit code conhecido, terminação do Job Object e escaping de argumentos com espaços/barras finais.
+- Limitações actuais: herda o ambiente do processo pai; não herda stdin/stdout/stderr; ainda não fornece sinal graceful por CTRL_BREAK, limites de CPU/memória/I/O, nem integração com a registry `ProcessSupervisor` ou PTY.
+- A matriz de CI executa Rust em Ubuntu, Windows e macOS. Run `52205356438` teve o runner Ubuntu concluído com sucesso, mas foi cancelado quando a alteração seguinte foi enviada, antes de confirmar Windows/macOS.
+- Run da revisão com o backend Windows e teste de grupo POSIX: `52205622243`; estado em curso na última consulta. Nenhuma aprovação multiplataforma deve ser declarada até os três runners concluírem.
+- O backend POSIX e o backend Windows são implementações iniciais distintas; nenhum deles constitui sandbox completo nem substitui o isolamento de extensões.
+- `main` continua no commit `b282b1ac7d9ade659e4789603d808dba7598f7d8`; alterações apenas em `auzacode-dev`.
+
 ## 2026-12-28 — Backend POSIX e matriz multiplataforma
 
 - A execução `52095839046` terminou com sucesso: Rust formatting, Clippy, testes do workspace, typecheck do cliente, typecheck dos testes unitários, scripts de build e verificações mobile passaram.
