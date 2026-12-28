@@ -205,7 +205,9 @@ impl WindowsJobProcess {
                 0,
                 CREATE_SUSPENDED,
                 null(),
-                current_directory.as_ref().map_or(null(), |value| value.as_ptr()),
+                current_directory
+                    .as_ref()
+                    .map_or(null(), |value| value.as_ptr()),
                 &startup,
                 &mut process_info,
             )
@@ -400,8 +402,11 @@ mod tests {
     #[test]
     fn quotes_windows_arguments_with_spaces_and_trailing_slashes() {
         let mut output = Vec::new();
-        append_quoted_argument(&mut output, &"folder with space\\".encode_utf16().collect::<Vec<_>>())
-            .expect("quote argument");
+        append_quoted_argument(
+            &mut output,
+            &"folder with space\\".encode_utf16().collect::<Vec<_>>(),
+        )
+        .expect("quote argument");
         assert_eq!(
             String::from_utf16(&output).expect("valid UTF-16"),
             "\"folder with space\\\\\""
