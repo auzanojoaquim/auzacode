@@ -25,6 +25,38 @@ permissions:
   contents: read
 
 jobs:
+  native-platform-matrix:
+    name: Native Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run native tests
+        run: cargo test --workspace
+
   upstream-baseline:
     name: TypeScript and mobile baseline
     runs-on: ubuntu-latest
@@ -42,17 +74,6 @@ jobs:
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
-
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-          rustup default stable
-
-      - name: Check and test native workspace
-        run: |
-          cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo test --workspace
 
       - name: Install native build prerequisites
         run: |
